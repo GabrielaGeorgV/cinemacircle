@@ -23,6 +23,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import bg.cinemacircle.exception.InvalidRequestException;
+
 @Service
 public class AuthServiceImpl implements AuthService {
 
@@ -61,13 +63,15 @@ public class AuthServiceImpl implements AuthService {
         String password = request.getPassword();
 
         if (!canHash(password)) {
-            throw new IllegalArgumentException(
+            throw new InvalidRequestException(
                     "Password must fit in 72 UTF-8 bytes and contain no NUL"
             );
         }
 
         if (email.length() > 254) {
-            throw new IllegalArgumentException("Email is too long");
+            throw new InvalidRequestException(
+                    "Email is too long"
+            );
         }
 
         if (users.existsByEmailIgnoreCase(email)

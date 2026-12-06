@@ -11,6 +11,7 @@ import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
+import bg.cinemacircle.exception.InvalidRequestException;
 
 import java.util.Set;
 
@@ -30,37 +31,58 @@ public class ServiceChecks {
 
     public void id(Long id) {
         if (id == null || id <= 0) {
-            throw new IllegalArgumentException("Id must be positive");
+            throw new InvalidRequestException(
+                    "Id must be positive"
+            );
         }
     }
 
     public PageRequest page(int page, int size) {
         if (page < 0 || size < 1 || size > 50) {
-            throw new IllegalArgumentException("Invalid page or size");
+            throw new InvalidRequestException(
+                    "Invalid page or size"
+            );
         }
+
         return PageRequest.of(page, size);
     }
 
     public void validate(Object request) {
         if (request == null) {
-            throw new IllegalArgumentException("Request is required");
+            throw new InvalidRequestException(
+                    "Request is required"
+            );
         }
-        Set<ConstraintViolation<Object>> errors = validator.validate(request);
+
+        Set<ConstraintViolation<Object>> errors =
+                validator.validate(request);
+
         if (!errors.isEmpty()) {
-            ConstraintViolation<Object> error = errors.iterator().next();
-            throw new IllegalArgumentException(
-                    error.getPropertyPath() + ": " + error.getMessage());
+            ConstraintViolation<Object> error =
+                    errors.iterator().next();
+
+            throw new InvalidRequestException(
+                    error.getPropertyPath() + ": " +
+                            error.getMessage()
+            );
         }
     }
 
     public String text(String value, int min, int max) {
         if (value == null) {
-            throw new IllegalArgumentException("Text is required");
+            throw new InvalidRequestException(
+                    "Text is required"
+            );
         }
+
         String result = value.trim();
+
         if (result.length() < min || result.length() > max) {
-            throw new IllegalArgumentException("Invalid text length");
+            throw new InvalidRequestException(
+                    "Invalid text length"
+            );
         }
+
         return result;
     }
 

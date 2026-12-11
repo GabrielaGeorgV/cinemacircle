@@ -1,23 +1,33 @@
 package bg.cinemacircle.config;
 
+import bg.cinemacircle.dto.response.ApiError;
 import bg.cinemacircle.security.JwtUserConverter;
 
 import jakarta.servlet.DispatcherType;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.IOException;
+import java.util.Map;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+
 import org.springframework.security.web.SecurityFilterChain;
+
+import tools.jackson.databind.ObjectMapper;
 
 @Configuration
 public class SecurityConfig {
@@ -30,30 +40,44 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
-            JwtUserConverter jwtUsers) throws Exception {
+            JwtUserConverter jwtUsers,
+            ObjectMapper json
+    ) throws Exception {
 
         http
                 .csrf(AbstractHttpConfigurer::disable)
+
                 .formLogin(AbstractHttpConfigurer::disable)
+
                 .httpBasic(AbstractHttpConfigurer::disable)
+
                 .logout(AbstractHttpConfigurer::disable)
+
                 .requestCache(AbstractHttpConfigurer::disable)
 
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(
-                                SessionCreationPolicy.STATELESS))
+                                SessionCreationPolicy.STATELESS
+                        )
+                )
 
                 .authorizeHttpRequests(auth -> auth
 
                         .dispatcherTypeMatchers(
-                                DispatcherType.ERROR)
+                                DispatcherType.ERROR
+                        )
                         .permitAll()
+
+                        // Public authentication endpoints
 
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/auth/register",
-                                "/api/auth/login")
+                                "/api/auth/login"
+                        )
                         .permitAll()
+
+                        // Public Swagger and health endpoints
 
                         .requestMatchers(
                                 HttpMethod.GET,
@@ -62,11 +86,16 @@ public class SecurityConfig {
                                 "/v3/api-docs",
                                 "/v3/api-docs/**",
                                 "/v3/api-docs.yaml",
-                                "/actuator/health")
+                                "/actuator/health"
+                        )
                         .permitAll()
+
+                        // Administrative endpoints
 
                         .requestMatchers("/api/admin/**")
                         .hasRole("ADMIN")
+
+                        // Public movie and genre endpoints
 
                         .requestMatchers(
                                 HttpMethod.GET,
@@ -75,43 +104,61 @@ public class SecurityConfig {
                                 "/api/movies/top-rated",
                                 "/api/movies/{movieId}",
                                 "/api/movies/{movieId}/ratings",
-                                "/api/movies/{movieId}/reviews")
+                                "/api/movies/{movieId}/reviews"
+                        )
                         .permitAll()
+
+                        // All other endpoints require authentication
 
                         .anyRequest()
                         .authenticated()
                 )
 
+                // Standardized security error responses
+
                 .exceptionHandling(errors -> errors
 
                         .authenticationEntryPoint(
                                 (req, res, ex) ->
-                                        unauthorized(res))
+                                        unauthorized(req, res, json)
+                        )
 
                         .accessDeniedHandler(
                                 (req, res, ex) ->
                                         writeError(
+                                                req,
                                                 res,
-                                                403,
-                                                "Forbidden",
-                                                "Access denied"))
+                                                json,
+                                                HttpStatus.FORBIDDEN,
+                                                "Access denied"
+                                        )
+                        )
                 )
+
+                // JWT authentication
 
                 .oauth2ResourceServer(oauth -> oauth
 
                         .authenticationEntryPoint(
                                 (req, res, ex) ->
-                                        unauthorized(res))
+                                        unauthorized(req, res, json)
+                        )
 
                         .jwt(jwt -> jwt
-                                .jwtAuthenticationConverter(jwtUsers))
+                                .jwtAuthenticationConverter(jwtUsers)
+                        )
                 );
 
         return http.build();
     }
 
+    // HTTP 401 - Authentication required
+
     private void unauthorized(
-            HttpServletResponse response) throws IOException {
+            HttpServletRequest request,
+            HttpServletResponse response,
+            ObjectMapper json
+    ) throws IOException {
 
         response.setHeader(
                 HttpHeaders.WWW_AUTHENTICATE,
@@ -119,27 +166,40 @@ public class SecurityConfig {
         );
 
         writeError(
+                request,
                 response,
-                401,
-                "Unauthorized",
+                json,
+                HttpStatus.UNAUTHORIZED,
                 "Authentication required"
         );
     }
 
-    private void writeError(
-            HttpServletResponse response,
-            int status,
-            String error,
-            String message) throws IOException {
+    // Common security error response
 
-        response.setStatus(status);
+    private void writeError(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            ObjectMapper json,
+            HttpStatus status,
+            String message
+    ) throws IOException {
+
+        ApiError error = new ApiError(
+                status,
+                message,
+                request.getRequestURI(),
+                Map.of()
+        );
+
+        response.setStatus(status.value());
 
         response.setContentType(
                 MediaType.APPLICATION_JSON_VALUE
         );
 
-        response.getWriter().write("""
-                {"status":%d,"error":"%s","message":"%s"}
-                """.formatted(status, error, message));
+        json.writeValue(
+                response.getOutputStream(),
+                error
+        );
     }
 }

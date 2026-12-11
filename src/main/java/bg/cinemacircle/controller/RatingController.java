@@ -1,8 +1,13 @@
 package bg.cinemacircle.controller;
 
+import bg.cinemacircle.config.ErrorResponses;
 import bg.cinemacircle.dto.request.RatingRequest;
 import bg.cinemacircle.dto.response.RatingResponse;
 import bg.cinemacircle.service.RatingService;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import jakarta.validation.Valid;
 import java.util.List;
@@ -20,6 +25,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = "Ratings", description = "Movie ratings from 1 to 10")
 @RestController
 @RequestMapping("/api/movies/{movieId}/ratings")
 public class RatingController {
@@ -30,7 +36,12 @@ public class RatingController {
         this.service = service;
     }
 
+    @Operation(summary = "List the ratings of a movie")
+    @SecurityRequirements
+    @ErrorResponses.BadRequest
+    @ErrorResponses.NotFound
     @GetMapping
+    @ResponseStatus(HttpStatus.OK)
     public List<RatingResponse> getMovieRatings(
             @PathVariable("movieId") Long movieId,
             @RequestParam(name = "page", defaultValue = "0") int page,
@@ -39,7 +50,12 @@ public class RatingController {
         return service.getMovieRatings(movieId, page, size);
     }
 
+    @Operation(summary = "Get my rating")
+    @ErrorResponses.BadRequest
+    @ErrorResponses.Unauthorized
+    @ErrorResponses.NotFound
     @GetMapping("/me")
+    @ResponseStatus(HttpStatus.OK)
     public RatingResponse getMyRating(
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable("movieId") Long movieId) {
@@ -49,7 +65,12 @@ public class RatingController {
         return service.getMyRating(currentUserId, movieId);
     }
 
+    @Operation(summary = "Set or change my rating")
+    @ErrorResponses.BadRequest
+    @ErrorResponses.Unauthorized
+    @ErrorResponses.NotFound
     @PutMapping("/me")
+    @ResponseStatus(HttpStatus.OK)
     public RatingResponse setRating(
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable("movieId") Long movieId,
@@ -60,6 +81,10 @@ public class RatingController {
         return service.setRating(currentUserId, movieId, request);
     }
 
+    @Operation(summary = "Delete my rating")
+    @ErrorResponses.BadRequest
+    @ErrorResponses.Unauthorized
+    @ErrorResponses.NotFound
     @DeleteMapping("/me")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteMyRating(

@@ -16,6 +16,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import bg.cinemacircle.exception.InvalidRequestException;
+
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -104,22 +106,51 @@ public class MovieServiceImpl implements MovieService {
     }
 
     private void copyFields(MovieRequest request, Movie movie) {
-        List<Genre> genres = genreRepository.findAllById(request.getGenreIds());
+
+        List<Genre> genres =
+                genreRepository.findAllById(request.getGenreIds());
+
         if (genres.size() != request.getGenreIds().size()) {
-            throw new ResourceNotFoundException("One or more genres not found");
+            throw new ResourceNotFoundException(
+                    "One or more genres not found"
+            );
         }
-        String posterUrl = checks.optionalText(request.getPosterUrl());
+
+        String posterUrl =
+                checks.optionalText(request.getPosterUrl());
+
         if (posterUrl != null) {
-            URI uri = URI.create(posterUrl);
+
+            URI uri;
+
+            try {
+                uri = URI.create(posterUrl);
+            } catch (IllegalArgumentException exception) {
+                throw new InvalidRequestException(
+                        "Invalid poster URL"
+                );
+            }
+
             String scheme = uri.getScheme();
+
             if (scheme == null || uri.getHost() == null
                     || (!scheme.equalsIgnoreCase("http")
                     && !scheme.equalsIgnoreCase("https"))) {
-                throw new IllegalArgumentException("Invalid poster URL");
+
+                throw new InvalidRequestException(
+                        "Invalid poster URL"
+                );
             }
         }
-        movie.setTitle(checks.text(request.getTitle(), 1, 200));
-        movie.setDescription(checks.optionalText(request.getDescription()));
+
+        movie.setTitle(
+                checks.text(request.getTitle(), 1, 200)
+        );
+
+        movie.setDescription(
+                checks.optionalText(request.getDescription())
+        );
+
         movie.setReleaseYear(request.getReleaseYear());
         movie.setDurationMinutes(request.getDurationMinutes());
         movie.setPosterUrl(posterUrl);

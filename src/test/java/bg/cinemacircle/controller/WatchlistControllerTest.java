@@ -22,6 +22,10 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import bg.cinemacircle.exception.GlobalExceptionHandler;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.ResultMatcher;
+
 public class WatchlistControllerTest {
 
     private MockMvc mockMvc;
@@ -44,6 +48,7 @@ public class WatchlistControllerTest {
 
         mockMvc = MockMvcBuilders
                 .standaloneSetup(new WatchlistController(service))
+                .setControllerAdvice(new GlobalExceptionHandler())
                 .setCustomArgumentResolvers(
                         new AuthenticationPrincipalArgumentResolver()
                 )
@@ -88,6 +93,36 @@ public class WatchlistControllerTest {
         );
 
         return response;
+    }
+
+    private ResultMatcher invalidParameterError(String field) {
+        return result -> {
+            status().isBadRequest().match(result);
+
+            content().contentTypeCompatibleWith(
+                    MediaType.APPLICATION_JSON
+            ).match(result);
+
+            jsonPath("$.status")
+                    .value(400).match(result);
+
+            jsonPath("$.error")
+                    .value("Bad Request").match(result);
+
+            jsonPath("$.message")
+                    .value("Invalid request parameter")
+                    .match(result);
+
+            jsonPath("$.path")
+                    .value(result.getRequest().getRequestURI())
+                    .match(result);
+
+            jsonPath("$.fieldErrors")
+                    .isMap().match(result);
+
+            jsonPath("$.fieldErrors." + field)
+                    .value("Invalid value").match(result);
+        };
     }
 
     // Test 1: Get current user's watchlist
@@ -305,7 +340,7 @@ public class WatchlistControllerTest {
         mockMvc.perform(
                         put(WATCHLIST_MOVIE_URL, "invalid-id")
                 )
-                .andExpect(status().isBadRequest());
+                .andExpect(invalidParameterError("movieId"));
 
         verifyNoInteractions(service);
     }
@@ -321,7 +356,7 @@ public class WatchlistControllerTest {
         mockMvc.perform(
                         delete(WATCHLIST_MOVIE_URL, "invalid-id")
                 )
-                .andExpect(status().isBadRequest());
+                .andExpect(invalidParameterError("movieId"));
 
         verifyNoInteractions(service);
     }
@@ -336,7 +371,7 @@ public class WatchlistControllerTest {
 
         mockMvc.perform(get(WATCHLIST_URL)
                         .param("page", "invalid"))
-                .andExpect(status().isBadRequest());
+                .andExpect(invalidParameterError("page"));
 
         verifyNoInteractions(service);
     }
@@ -351,7 +386,7 @@ public class WatchlistControllerTest {
 
         mockMvc.perform(get(WATCHLIST_URL)
                         .param("size", "invalid"))
-                .andExpect(status().isBadRequest());
+                .andExpect(invalidParameterError("size"));
 
         verifyNoInteractions(service);
     }

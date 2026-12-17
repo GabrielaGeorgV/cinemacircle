@@ -26,6 +26,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import bg.cinemacircle.exception.InvalidRequestException;
+
 class AuthServiceImplTest {
 
     private UserRepository users;
@@ -209,9 +211,14 @@ class AuthServiceImplTest {
                         "a".repeat(73)
                 );
 
-        assertThrows(
-                IllegalArgumentException.class,
+        InvalidRequestException error = assertThrowsExactly(
+                InvalidRequestException.class,
                 () -> authService.register(request)
+        );
+
+        assertEquals(
+                "Password must fit in 72 UTF-8 bytes and contain no NUL",
+                error.getMessage()
         );
 
         verify(users, never())
@@ -228,9 +235,41 @@ class AuthServiceImplTest {
                         "CinemaTest\0Password"
                 );
 
-        assertThrows(
-                IllegalArgumentException.class,
+        InvalidRequestException error = assertThrowsExactly(
+                InvalidRequestException.class,
                 () -> authService.register(request)
+        );
+
+        assertEquals(
+                "Password must fit in 72 UTF-8 bytes and contain no NUL",
+                error.getMessage()
+        );
+
+        verify(users, never())
+                .saveAndFlush(any(AppUser.class));
+    }
+
+    @Test
+    void shouldRejectEmailLongerThan254Characters() {
+
+        String longEmail =
+                "a".repeat(243) + "@example.test";
+
+        RegisterRequest request =
+                createRegisterRequest(
+                        "demo",
+                        longEmail,
+                        PASSWORD
+                );
+
+        InvalidRequestException error = assertThrowsExactly(
+                InvalidRequestException.class,
+                () -> authService.register(request)
+        );
+
+        assertEquals(
+                "Email is too long",
+                error.getMessage()
         );
 
         verify(users, never())

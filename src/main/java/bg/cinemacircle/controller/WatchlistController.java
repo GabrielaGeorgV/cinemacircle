@@ -1,7 +1,11 @@
 package bg.cinemacircle.controller;
 
+import bg.cinemacircle.config.ErrorResponses;
 import bg.cinemacircle.dto.response.WatchlistItemResponse;
 import bg.cinemacircle.service.WatchlistService;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import java.util.List;
 
@@ -17,6 +21,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = "Watchlist", description = "Movies I want to watch")
 @RestController
 @RequestMapping("/api/users/me/watchlist")
 public class WatchlistController {
@@ -27,7 +32,11 @@ public class WatchlistController {
         this.service = service;
     }
 
+    @Operation(summary = "List my watchlist")
+    @ErrorResponses.BadRequest
+    @ErrorResponses.Unauthorized
     @GetMapping
+    @ResponseStatus(HttpStatus.OK)
     public List<WatchlistItemResponse> getAll(
             @AuthenticationPrincipal Jwt jwt,
             @RequestParam(name = "page", defaultValue = "0") int page,
@@ -38,7 +47,13 @@ public class WatchlistController {
         return service.getMyWatchlist(currentUserId, page, size);
     }
 
+    @Operation(summary = "Add a movie to my watchlist")
+    @ErrorResponses.BadRequest
+    @ErrorResponses.Unauthorized
+    @ErrorResponses.NotFound
+    @ErrorResponses.Conflict
     @PutMapping("/{movieId}")
+    @ResponseStatus(HttpStatus.OK)
     public WatchlistItemResponse add(
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable("movieId") Long movieId) {
@@ -48,6 +63,10 @@ public class WatchlistController {
         return service.add(currentUserId, movieId);
     }
 
+    @Operation(summary = "Remove a movie from my watchlist")
+    @ErrorResponses.BadRequest
+    @ErrorResponses.Unauthorized
+    @ErrorResponses.NotFound
     @DeleteMapping("/{movieId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void remove(

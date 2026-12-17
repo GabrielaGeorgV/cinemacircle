@@ -1,8 +1,13 @@
 package bg.cinemacircle.controller;
 
+import bg.cinemacircle.config.ErrorResponses;
 import bg.cinemacircle.dto.request.GenreRequest;
 import bg.cinemacircle.dto.response.GenreResponse;
 import bg.cinemacircle.service.GenreService;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import jakarta.validation.Valid;
 import java.util.List;
@@ -20,6 +25,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = "Genres", description = "Public genre list and genre administration")
 @RestController
 @RequestMapping("/api")
 public class GenreController {
@@ -30,12 +36,19 @@ public class GenreController {
         this.service = service;
     }
 
+    @Operation(summary = "List all genres")
+    @SecurityRequirements
     @GetMapping("/genres")
     public List<GenreResponse> getAll() {
 
         return service.getAll();
     }
 
+    @Operation(summary = "Add a genre (admin)")
+    @ErrorResponses.BadRequest
+    @ErrorResponses.Unauthorized
+    @ErrorResponses.Forbidden
+    @ErrorResponses.Conflict
     @PostMapping("/admin/genres")
     @ResponseStatus(HttpStatus.CREATED)
     public GenreResponse create(
@@ -47,7 +60,14 @@ public class GenreController {
         return service.create(currentUserId, request);
     }
 
+    @Operation(summary = "Rename a genre (admin)")
+    @ErrorResponses.BadRequest
+    @ErrorResponses.Unauthorized
+    @ErrorResponses.Forbidden
+    @ErrorResponses.NotFound
+    @ErrorResponses.Conflict
     @PutMapping("/admin/genres/{genreId}")
+    @ResponseStatus(HttpStatus.OK)
     public GenreResponse update(
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable("genreId") Long genreId,
@@ -58,6 +78,12 @@ public class GenreController {
         return service.update(currentUserId, genreId, request);
     }
 
+    @Operation(summary = "Delete an unused genre (admin)")
+    @ErrorResponses.BadRequest
+    @ErrorResponses.Unauthorized
+    @ErrorResponses.Forbidden
+    @ErrorResponses.NotFound
+    @ErrorResponses.Conflict
     @DeleteMapping("/admin/genres/{genreId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(

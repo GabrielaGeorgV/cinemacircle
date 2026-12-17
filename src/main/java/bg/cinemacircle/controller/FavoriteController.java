@@ -1,7 +1,11 @@
 package bg.cinemacircle.controller;
 
+import bg.cinemacircle.config.ErrorResponses;
 import bg.cinemacircle.dto.response.FavoriteMovieResponse;
 import bg.cinemacircle.service.FavoriteService;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import java.util.List;
 
@@ -17,6 +21,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = "Favorites", description = "My favorite movies")
 @RestController
 @RequestMapping("/api/users/me/favorites")
 public class FavoriteController {
@@ -27,7 +32,11 @@ public class FavoriteController {
         this.service = service;
     }
 
+    @Operation(summary = "List my favorite movies")
+    @ErrorResponses.BadRequest
+    @ErrorResponses.Unauthorized
     @GetMapping
+    @ResponseStatus(HttpStatus.OK)
     public List<FavoriteMovieResponse> getAll(
             @AuthenticationPrincipal Jwt jwt,
             @RequestParam(name = "page", defaultValue = "0") int page,
@@ -38,7 +47,12 @@ public class FavoriteController {
         return service.getMyFavorites(currentUserId, page, size);
     }
 
+    @Operation(summary = "Add a movie to my favorites")
+    @ErrorResponses.BadRequest
+    @ErrorResponses.Unauthorized
+    @ErrorResponses.NotFound
     @PutMapping("/{movieId}")
+    @ResponseStatus(HttpStatus.OK)
     public FavoriteMovieResponse add(
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable("movieId") Long movieId) {
@@ -48,6 +62,10 @@ public class FavoriteController {
         return service.add(currentUserId, movieId);
     }
 
+    @Operation(summary = "Remove a movie from my favorites")
+    @ErrorResponses.BadRequest
+    @ErrorResponses.Unauthorized
+    @ErrorResponses.NotFound
     @DeleteMapping("/{movieId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void remove(

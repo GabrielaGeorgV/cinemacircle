@@ -17,7 +17,13 @@ import org.springframework.web.context.WebApplicationContext;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import bg.cinemacircle.integration.TestDatabaseInitializer;
+import org.springframework.test.context.ContextConfiguration;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+
 @SpringBootTest
+@ContextConfiguration(initializers = TestDatabaseInitializer.class)
 public class RestApiSecurityIntegrationTest {
 
     @Autowired
@@ -26,6 +32,9 @@ public class RestApiSecurityIntegrationTest {
     @Autowired
     @Qualifier("springSecurityFilterChain")
     private Filter springSecurityFilterChain;
+
+    @Autowired
+    private JdbcTemplate jdbc;
 
     private MockMvc mockMvc;
 
@@ -36,6 +45,18 @@ public class RestApiSecurityIntegrationTest {
 
     @BeforeEach
     void setUp() {
+
+        String database = jdbc.queryForObject(
+                "SELECT current_database()",
+                String.class
+        );
+
+        if (!"cinemacircle_test".equals(database)) {
+            throw new IllegalStateException(
+                    "Tests must use cinemacircle_test, not " + database
+            );
+        }
+
         mockMvc = MockMvcBuilders
                 .webAppContextSetup(context)
                 .addFilters(springSecurityFilterChain)

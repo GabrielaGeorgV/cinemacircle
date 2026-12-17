@@ -123,6 +123,15 @@ class ServiceChecksTest {
     }
 
     @Test
+    void emojiIsCountedAsOneCharacter() {
+        String emoji = "\uD83D\uDE00";
+
+        assertThrowsExactly(InvalidRequestException.class,
+                () -> checks.text(emoji.repeat(5), 10, 5000));
+        assertEquals(emoji.repeat(10), checks.text(emoji.repeat(10), 10, 5000));
+    }
+
+    @Test
     void blankOptionalTextBecomesNull() {
         assertNull(checks.optionalText(null));
         assertNull(checks.optionalText("   "));

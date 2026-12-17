@@ -77,7 +77,10 @@ public class ServiceChecks {
 
         String result = value.trim();
 
-        if (result.length() < min || result.length() > max) {
+        // count characters the way PostgreSQL does, so an emoji is one
+        int length = result.codePointCount(0, result.length());
+
+        if (length < min || length > max) {
             throw new InvalidRequestException(
                     "Invalid text length"
             );

@@ -30,6 +30,9 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import bg.cinemacircle.exception.GlobalExceptionHandler;
+import org.springframework.test.web.servlet.ResultMatcher;
+
 public class ReviewControllerTest {
 
     private MockMvc mockMvc;
@@ -65,6 +68,7 @@ public class ReviewControllerTest {
 
         mockMvc = MockMvcBuilders
                 .standaloneSetup(new ReviewController(service))
+                .setControllerAdvice(new GlobalExceptionHandler())
                 .setValidator(validator)
                 .setCustomArgumentResolvers(
                         new AuthenticationPrincipalArgumentResolver()
@@ -112,6 +116,52 @@ public class ReviewControllerTest {
         );
 
         return response;
+    }
+
+    private ResultMatcher badRequestError(String message) {
+        return result -> {
+            status().isBadRequest().match(result);
+
+            content().contentTypeCompatibleWith(
+                    MediaType.APPLICATION_JSON
+            ).match(result);
+
+            jsonPath("$.status")
+                    .value(400).match(result);
+
+            jsonPath("$.error")
+                    .value("Bad Request").match(result);
+
+            jsonPath("$.message")
+                    .value(message).match(result);
+
+            jsonPath("$.path")
+                    .value(result.getRequest().getRequestURI())
+                    .match(result);
+
+            jsonPath("$.fieldErrors")
+                    .isMap().match(result);
+        };
+    }
+
+    private ResultMatcher validationError(String field) {
+        return result -> {
+            badRequestError("Validation failed")
+                    .match(result);
+
+            jsonPath("$.fieldErrors." + field)
+                    .isNotEmpty().match(result);
+        };
+    }
+
+    private ResultMatcher invalidParameterError(String field) {
+        return result -> {
+            badRequestError("Invalid request parameter")
+                    .match(result);
+
+            jsonPath("$.fieldErrors." + field)
+                    .value("Invalid value").match(result);
+        };
     }
 
     // Test 1: Public movie reviews
@@ -389,7 +439,7 @@ public class ReviewControllerTest {
                                     "content": ""
                                 }
                                 """))
-                .andExpect(status().isBadRequest());
+                .andExpect(validationError("content"));
 
         verifyNoInteractions(service);
     }
@@ -411,7 +461,7 @@ public class ReviewControllerTest {
         mockMvc.perform(post(MOVIE_REVIEWS_URL, MOVIE_ID)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json))
-                .andExpect(status().isBadRequest());
+                .andExpect(validationError("content"));
 
         verifyNoInteractions(service);
     }
@@ -431,7 +481,7 @@ public class ReviewControllerTest {
                                     "content": "123456789"
                                 }
                                 """))
-                .andExpect(status().isBadRequest());
+                .andExpect(validationError("content"));
 
         verifyNoInteractions(service);
     }
@@ -547,7 +597,7 @@ public class ReviewControllerTest {
         mockMvc.perform(post(MOVIE_REVIEWS_URL, MOVIE_ID)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json))
-                .andExpect(status().isBadRequest());
+                .andExpect(validationError("content"));
 
         verifyNoInteractions(service);
     }
@@ -563,7 +613,7 @@ public class ReviewControllerTest {
         mockMvc.perform(post(MOVIE_REVIEWS_URL, MOVIE_ID)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
-                .andExpect(status().isBadRequest());
+                .andExpect(validationError("content"));
 
         verifyNoInteractions(service);
     }
@@ -583,7 +633,7 @@ public class ReviewControllerTest {
                                     "content": null
                                 }
                                 """))
-                .andExpect(status().isBadRequest());
+                .andExpect(validationError("content"));
 
         verifyNoInteractions(service);
     }
@@ -603,7 +653,7 @@ public class ReviewControllerTest {
                                     "content": "Short"
                                 }
                                 """))
-                .andExpect(status().isBadRequest());
+                .andExpect(validationError("content"));
 
         verifyNoInteractions(service);
     }
@@ -617,7 +667,7 @@ public class ReviewControllerTest {
         mockMvc.perform(
                         get(MOVIE_REVIEWS_URL, "invalid-id")
                 )
-                .andExpect(status().isBadRequest());
+                .andExpect(invalidParameterError("movieId"));
 
         verifyNoInteractions(service);
     }
@@ -633,7 +683,7 @@ public class ReviewControllerTest {
         mockMvc.perform(
                         delete(REVIEW_URL, "invalid-id")
                 )
-                .andExpect(status().isBadRequest());
+                .andExpect(invalidParameterError("reviewId"));
 
         verifyNoInteractions(service);
     }
@@ -648,7 +698,10 @@ public class ReviewControllerTest {
 
         mockMvc.perform(post(MOVIE_REVIEWS_URL, MOVIE_ID)
                         .contentType(MediaType.APPLICATION_JSON))
-                .andExpect(status().isBadRequest());
+                .andExpect(
+                        badRequestError("Missing or invalid JSON body")
+                )
+                .andExpect(jsonPath("$.fieldErrors").isEmpty());
 
         verifyNoInteractions(service);
     }

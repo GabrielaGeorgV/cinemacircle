@@ -17,6 +17,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import bg.cinemacircle.exception.InvalidRequestException;
+import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
+
 class MovieServiceIntegrationTest extends IntegrationTestBase {
 
     @Test
@@ -54,10 +57,98 @@ class MovieServiceIntegrationTest extends IntegrationTestBase {
 
         assertThrows(ResourceNotFoundException.class,
                 () -> movieService.create(adminId, unknownGenre));
-        assertThrows(IllegalArgumentException.class,
-                () -> movieService.create(adminId, tooOld));
-        assertThrows(IllegalArgumentException.class,
-                () -> movieService.create(adminId, withoutGenres));
+        InvalidRequestException yearError = assertThrowsExactly(
+                InvalidRequestException.class,
+                () -> movieService.create(adminId, tooOld)
+        );
+
+        assertTrue(
+                yearError.getMessage().startsWith("releaseYear: ")
+        );
+
+        InvalidRequestException genreError = assertThrowsExactly(
+                InvalidRequestException.class,
+                () -> movieService.create(adminId, withoutGenres)
+        );
+
+        assertTrue(
+                genreError.getMessage().startsWith("genreIds: ")
+        );
+        assertEquals(1, countRows("movies"));
+    }
+
+    @Test
+    void shouldRejectPosterUrlWithUnsupportedProtocol() {
+        MovieRequest request = movieRequest(
+                "Some movie",
+                2000,
+                genreId("drama")
+        );
+
+        request.setPosterUrl(
+                "ftp://example.com/poster.jpg"
+        );
+
+        InvalidRequestException error = assertThrowsExactly(
+                InvalidRequestException.class,
+                () -> movieService.create(adminId, request)
+        );
+
+        assertEquals(
+                "Invalid poster URL",
+                error.getMessage()
+        );
+
+        assertEquals(1, countRows("movies"));
+    }
+
+    @Test
+    void shouldRejectMalformedPosterUrl() {
+        MovieRequest request = movieRequest(
+                "Some movie",
+                2000,
+                genreId("drama")
+        );
+
+        request.setPosterUrl(
+                "https://example.com/invalid poster.jpg"
+        );
+
+        InvalidRequestException error = assertThrowsExactly(
+                InvalidRequestException.class,
+                () -> movieService.create(adminId, request)
+        );
+
+        assertEquals(
+                "Invalid poster URL",
+                error.getMessage()
+        );
+
+        assertEquals(1, countRows("movies"));
+    }
+
+    @Test
+    void shouldRejectPosterUrlWithoutHost() {
+        MovieRequest request = movieRequest(
+                "Some movie",
+                2000,
+                genreId("drama")
+        );
+
+        request.setPosterUrl(
+                "https:///poster.jpg"
+        );
+
+        InvalidRequestException error = assertThrowsExactly(
+                InvalidRequestException.class,
+                () -> movieService.create(adminId, request)
+        );
+
+        assertEquals(
+                "Invalid poster URL",
+                error.getMessage()
+        );
+
         assertEquals(1, countRows("movies"));
     }
 

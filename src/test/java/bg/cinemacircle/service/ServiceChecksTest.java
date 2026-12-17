@@ -23,6 +23,9 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import bg.cinemacircle.exception.InvalidRequestException;
+import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
+
 class ServiceChecksTest {
     private final UserRepository userRepository = mock(UserRepository.class);
     private final MovieRepository movieRepository = mock(MovieRepository.class);
@@ -32,27 +35,91 @@ class ServiceChecksTest {
     @Test
     void idMustBePositive() {
         checks.id(1L);
-        assertThrows(IllegalArgumentException.class, () -> checks.id(null));
-        assertThrows(IllegalArgumentException.class, () -> checks.id(0L));
-        assertThrows(IllegalArgumentException.class, () -> checks.id(-5L));
+
+        assertEquals(
+                "Id must be positive",
+                assertThrowsExactly(
+                        InvalidRequestException.class,
+                        () -> checks.id(null)
+                ).getMessage()
+        );
+
+        assertEquals(
+                "Id must be positive",
+                assertThrowsExactly(
+                        InvalidRequestException.class,
+                        () -> checks.id(0L)
+                ).getMessage()
+        );
+
+        assertEquals(
+                "Id must be positive",
+                assertThrowsExactly(
+                        InvalidRequestException.class,
+                        () -> checks.id(-5L)
+                ).getMessage()
+        );
     }
 
     @Test
     void pageAndSizeMustBeInRange() {
         PageRequest page = checks.page(2, 10);
+
         assertEquals(2, page.getPageNumber());
         assertEquals(10, page.getPageSize());
-        assertThrows(IllegalArgumentException.class, () -> checks.page(-1, 10));
-        assertThrows(IllegalArgumentException.class, () -> checks.page(0, 0));
-        assertThrows(IllegalArgumentException.class, () -> checks.page(0, 51));
+
+        assertEquals(
+                "Invalid page or size",
+                assertThrowsExactly(
+                        InvalidRequestException.class,
+                        () -> checks.page(-1, 10)
+                ).getMessage()
+        );
+
+        assertEquals(
+                "Invalid page or size",
+                assertThrowsExactly(
+                        InvalidRequestException.class,
+                        () -> checks.page(0, 0)
+                ).getMessage()
+        );
+
+        assertEquals(
+                "Invalid page or size",
+                assertThrowsExactly(
+                        InvalidRequestException.class,
+                        () -> checks.page(0, 51)
+                ).getMessage()
+        );
     }
 
     @Test
     void textIsTrimmedAndItsLengthIsChecked() {
         assertEquals("abc", checks.text("  abc  ", 3, 10));
-        assertThrows(IllegalArgumentException.class, () -> checks.text(" ab ", 3, 10));
-        assertThrows(IllegalArgumentException.class, () -> checks.text("abcdefghijk", 3, 10));
-        assertThrows(IllegalArgumentException.class, () -> checks.text(null, 3, 10));
+
+        assertEquals(
+                "Invalid text length",
+                assertThrowsExactly(
+                        InvalidRequestException.class,
+                        () -> checks.text(" ab ", 3, 10)
+                ).getMessage()
+        );
+
+        assertEquals(
+                "Invalid text length",
+                assertThrowsExactly(
+                        InvalidRequestException.class,
+                        () -> checks.text("abcdefghijk", 3, 10)
+                ).getMessage()
+        );
+
+        assertEquals(
+                "Text is required",
+                assertThrowsExactly(
+                        InvalidRequestException.class,
+                        () -> checks.text(null, 3, 10)
+                ).getMessage()
+        );
     }
 
     @Test
@@ -65,13 +132,26 @@ class ServiceChecksTest {
     @Test
     void requestIsValidatedWithItsAnnotations() {
         RatingRequest request = new RatingRequest();
+
         request.setScore(5);
         checks.validate(request);
+
         request.setScore(11);
-        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
-                () -> checks.validate(request));
-        assertTrue(error.getMessage().startsWith("score"));
-        assertThrows(IllegalArgumentException.class, () -> checks.validate(null));
+
+        InvalidRequestException error = assertThrowsExactly(
+                InvalidRequestException.class,
+                () -> checks.validate(request)
+        );
+
+        assertTrue(error.getMessage().startsWith("score: "));
+
+        assertEquals(
+                "Request is required",
+                assertThrowsExactly(
+                        InvalidRequestException.class,
+                        () -> checks.validate(null)
+                ).getMessage()
+        );
     }
 
     @Test
